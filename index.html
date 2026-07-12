@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 손글씨 인식 프로젝트</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght=400;600;800;900&display=swap');
+        
+        body { font-family: 'Pretendard', sans-serif; background-color: #f8fafc; color: #1e293b; }
+        
+        /* 20x20 그리드 */
+        .pixel-grid {
+            display: grid;
+            grid-template-columns: repeat(20, 1fr);
+            width: fit-content;
+            margin: 0 auto;
+            border: 1px solid #e2e8f0;
+            background-color: #ffffff;
+        }
+        
+        .grid-cell { 
+            width: 14px; 
+            height: 14px; 
+            border: 1px solid #f1f5f9; 
+            cursor: pointer;
+            transition: background-color 0.1s;
+        }
+        
+        .grid-cell.active { background-color: #0f172a; border-color: #0f172a; }
+        
+        /* 행렬 실시간 뷰어 텍스트 스타일 */
+        .matrix-text { 
+            font-family: 'Consolas', 'Courier New', monospace; 
+            font-size: 14px; 
+            line-height: 1.6; 
+            letter-spacing: 0.35em; 
+            white-space: pre; 
+        }
+
+        /* 탭 UI 스타일 */
+        .tab-btn { color: #64748b; transition: all 0.2s ease; }
+        .tab-btn:hover { color: #0f172a; }
+        .tab-btn.active { color: #0f172a; font-weight: 800; border-bottom: 2px solid #0f172a; }
+
+        .glass-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- 상단 네비게이션 바 -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50 overflow-x-auto">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center px-6 py-4 min-w-[800px]">
+            <h1 class="text-xl font-extrabold tracking-tight text-slate-900">AI Mathematics</h1>
+            <div class="flex space-x-6 mt-4 md:mt-0 text-sm font-semibold">
+                <button onclick="switchTab(1)" id="tab1-btn" class="tab-btn active pb-1">1. 행렬의 기초</button>
+                <button onclick="switchTab(2)" id="tab2-btn" class="tab-btn pb-1">2. 픽셀 and 행렬</button>
+                <button onclick="switchTab(3)" id="tab3-btn" class="tab-btn pb-1">3. 학습과 분류선</button>
+                <button onclick="switchTab(4)" id="tab4-btn" class="tab-btn pb-1">4. 패턴 돋보기</button>
+                <button onclick="switchTab(5)" id="tab5-btn" class="tab-btn pb-1 text-slate-900">최종 보고서</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto mt-8 px-6 pb-24">
+
+        <!-- ==================== 1차시 탭: 행렬의 기초 ==================== -->
+        <div id="tab1" class="tab-content">
+            <div class="mb-8">
+                <h2 class="text-3xl font-black text-slate-900 tracking-tight">1. 행렬(Matrix)이란 뭘까?</h2>
+                <p class="text-slate-500 mt-2 text-lg">인공지능이 이미지를 저장하고 다루는 핵심 수학 원리입니다.</p>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                <!-- 개념 설명 카드 -->
+                <div class="glass-card p-8 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-xl font-bold mb-4 border-b pb-2 text-slate-800">🏢 숫자가 사는 아파트, 행렬</h3>
+                        <p class="text-slate-600 mb-6 leading-relaxed text-sm md:text-base">
+                            행렬은 숫자나 데이터를 직사각형 모양으로 가체롭게 배열해 놓은 구조입니다. <br>
+                            이때 가로줄을 <strong class="text-slate-950 font-bold">행(Row)</strong>, 세로줄을 <strong class="text-slate-950 font-bold">열(Column)</strong>이라고 부릅니다.
+                        </p>
+                        
+                        <h3 class="text-xl font-bold mb-4 border-b pb-2 text-slate-800 mt-6">➕ 덧셈과 뺄셈의 규칙</h3>
+                        <p class="text-slate-600 mb-4 leading-relaxed text-sm md:text-base">
+                            크기가 서로 똑같은 두 행렬은 더하거나 뺄 수 있습니다. 법칙은 아주 간단합니다. <br>
+                            <strong class="text-emerald-600">"정확히 같은 방(위치)에 사는 숫자끼리"</strong> 매칭해서 계산하면 끝납니다!
+                        </p>
+                    </div>
+                    
+                    <!-- 시각적 연산 예시 -->
+                    <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-center gap-3 font-mono text-sm font-bold mt-4">
+                        <div class="inline-flex items-center relative px-3 py-2 text-slate-800">
+                            <div class="absolute left-0 top-0 bottom-0 w-2 border-t-2 border-b-2 border-l-2 border-slate-800 rounded-l"></div>
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-center px-1.5">
+                                <span>1</span><span>2</span>
+                                <span>3</span><span>4</span>
+                            </div>
+                            <div class="absolute right-0 top-0 bottom-0 w-2 border-t-2 border-b-2 border-r-2 border-slate-800 rounded-r"></div>
+                        </div>
+                        <span class="text-lg text-slate-400 font-sans">+</span>
+                        <div class="inline-flex items-center relative px-3 py-2 text-slate-800">
+                            <div class="absolute left-0 top-0 bottom-0 w-2 border-t-2 border-b-2 border-l-2 border-slate-800 rounded-l"></div>
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-center px-1.5">
+                                <span>5</span><span>6</span>
+                                <span>7</span><span>8</span>
+                            </div>
+                            <div class="absolute right-0 top-0 bottom-0 w-2 border-t-2 border-b-2 border-r-2 border-slate-800 rounded-r"></div>
+                        </div>
+                        <span class="text-lg text-slate-400 font-sans">=</span>
+                        <div class="inline-flex items-center relative px-3 py-2 text-emerald-600 font-extrabold">
+                            <div class="absolute left-0 top-0 bottom-0 w-2 border-t-2 border-b-2 border-l-2 border-emerald-600 rounded-l"></div>
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-center px-1.5">
+                                <span>6</span><span>8</span>
+                                <span>10</span><span>12</span>
+                            </div>
+                            <div class="absolute right-0 top-0 bottom-0 w-2 border-t-2 border-b-2 border-r-2 border-emerald-600 rounded-r"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 퀴즈 영역 -->
+                <div class="glass-card p-8 border-2 border-slate-300 bg-white flex flex-col justify-center shadow-lg">
+                    <h3 class="text-2xl font-black mb-2 text-slate-900 flex items-center gap-2">
+                        <span>💡</span> 실전 워밍업 퀴즈
+                    </h3>
+                    <p class="text-slate-600 mb-8 text-sm font-medium">같은 자리에 있는 숫자끼리 더해 오른쪽 정답 칸을 채워보세요. (색상별로 매칭됩니다!)</p>
+                    
+                    <div class="flex flex-wrap items-center justify-center gap-4 text-xl font-bold mb-8 font-mono">
+                        <div class="text-center">
+                            <span class="block mb-3 text-xs text-slate-400 font-sans font-bold">행렬 A</span>
+                            <div class="inline-flex items-center relative px-4 py-3 text-slate-900 bg-slate-50 rounded-lg">
+                                <div class="absolute left-0 top-0 bottom-0 w-2.5 border-t-2 border-b-2 border-l-2 border-slate-900 rounded-l"></div>
+                                <div class="grid grid-cols-2 gap-x-6 gap-y-3 text-center px-2">
+                                    <span class="text-blue-600">5</span>
+                                    <span class="text-purple-600">8</span>
+                                    <span class="text-amber-600">4</span>
+                                    <span class="text-rose-600">9</span>
+                                </div>
+                                <div class="absolute right-0 top-0 bottom-0 w-2.5 border-t-2 border-b-2 border-r-2 border-slate-900 rounded-r"></div>
+                            </div>
+                        </div>
+                        
+                        <span class="text-3xl text-slate-400 font-sans pt-6">+</span>
+                        
+                        <div class="text-center">
+                            <span class="block mb-3 text-xs text-slate-400 font-sans font-bold">행렬 B</span>
+                            <div class="inline-flex items-center relative px-4 py-3 text-slate-900 bg-slate-50 rounded-lg">
+                                <div class="absolute left-0 top-0 bottom-0 w-2.5 border-t-2 border-b-2 border-l-2 border-slate-900 rounded-l"></div>
+                                <div class="grid grid-cols-2 gap-x-6 gap-y-3 text-center px-2">
+                                    <span class="text-blue-600">2</span>
+                                    <span class="text-purple-600">3</span>
+                                    <span class="text-amber-600">1</span>
+                                    <span class="text-rose-600">5</span>
+                                </div>
+                                <div class="absolute right-0 top-0 bottom-0 w-2.5 border-t-2 border-b-2 border-r-2 border-slate-900 rounded-r"></div>
+                            </div>
+                        </div>
+                        
+                        <span class="text-3xl text-slate-400 font-sans pt-6">=</span>
+                        
+                        <div class="text-center">
+                            <span class="block mb-3 text-xs text-emerald-600 font-sans font-black">정답 입력</span>
+                            <div class="inline-flex items-center relative px-3 py-3 bg-slate-100 rounded-lg">
+                                <div class="absolute left-0 top-0 bottom-0 w-2.5 border-t-2 border-b-2 border-l-2 border-emerald-600 rounded-l"></div>
+                                <div class="grid grid-cols-2 gap-2 px-2">
+                                    <input type="number" id="q00" class="w-12 h-12 text-center text-lg font-black border-2 border-blue-400 bg-blue-50 text-blue-900 rounded focus:outline-none focus:ring-2 focus:ring-blue-600" placeholder="?">
+                                    <input type="number" id="q01" class="w-12 h-12 text-center text-lg font-black border-2 border-purple-400 bg-purple-50 text-purple-900 rounded focus:outline-none focus:ring-2 focus:ring-purple-600" placeholder="?">
+                                    <input type="number" id="q10" class="w-12 h-12 text-center text-lg font-black border-2 border-amber-400 bg-amber-50 text-amber-900 rounded focus:outline-none focus:ring-2 focus:ring-amber-600" placeholder="?">
+                                    <input type="number" id="q11" class="w-12 h-12 text-center text-lg font-black border-2 border-rose-400 bg-rose-50 text-rose-900 rounded focus:outline-none focus:ring-2 focus:ring-rose-600" placeholder="?">
+                                </div>
+                                <div class="absolute right-0 top-0 bottom-0 w-2.5 border-t-2 border-b-2 border-r-2 border-emerald-600 rounded-r"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="checkMatrixQuiz()" class="w-full py-4 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-xl transition shadow-md text-base tracking-wide">
+                        정답 제출 및 채점하기
+                    </button>
+                    
+                    <div id="quizFeedback" class="mt-4 p-4 rounded-lg hidden font-bold text-center text-sm"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 2차시 탭: 픽셀과 행렬 ==================== -->
+        <div id="tab2" class="tab-content hidden">
+            <div class="mb-8">
+                <h2 class="text-2xl font-bold text-slate-900">2. 컴퓨터는 이미지를 숫자로 봅니다</h2>
+                <p class="text-slate-500 mt-1">캔버스에 숫자를 그리면, 컴퓨터가 이해하는 0과 1의 행렬로 즉시 변환됩니다.</p>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="glass-card p-8">
+                    <div class="flex justify-between items-end mb-6">
+                        <h3 class="text-lg font-bold">20x20 픽셀 캔버스</h3>
+                        <div class="space-x-2">
+                            <button onclick="drawSample('0')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 text-slate-700 rounded-md hover:bg-slate-200 transition">0 샘플</button>
+                            <button onclick="drawSample('1')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 text-slate-700 rounded-md hover:bg-slate-200 transition">1 샘플</button>
+                        </div>
+                    </div>
+                    
+                    <div id="grid1" class="pixel-grid" onmousedown="isDrawing=true" onmouseup="isDrawing=false" onmouseleave="isDrawing=false"></div>
+                    
+                    <button onclick="clearGrid1()" class="w-full mt-6 py-3 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg hover:bg-slate-50 transition">
+                        캔버스 비우기
+                    </button>
+                </div>
+                
+                <div class="glass-card p-8 bg-white border border-slate-200 shadow-sm flex flex-col">
+                    <div class="flex justify-between items-end mb-6">
+                        <h3 class="text-lg font-bold text-slate-800">행렬 (Matrix) 실시간 뷰어</h3>
+                        <span class="text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full shadow-sm">실시간 변환 중 ⚡</span>
+                    </div>
+                    <div id="matrixDisplay" class="flex-1 w-full bg-slate-50 p-6 rounded-xl matrix-text overflow-auto shadow-inner text-center border border-slate-100"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 3차시 탭: 학습과 분류선 ==================== -->
+        <div id="tab3" class="tab-content hidden">
+            <div class="mb-8">
+                <h2 class="text-2xl font-bold text-slate-900">3. 데이터 수집 및 기준선 찾기</h2>
+                <p class="text-slate-500 mt-1">숫자를 직접 그리고 학습시켜 인공지능에게 0과 1의 특징을 가르쳐주세요.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="glass-card p-8 col-span-1 flex flex-col">
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center">
+                            <p class="text-xs text-slate-500 font-bold mb-1">학습된 0</p>
+                            <p class="text-2xl font-black text-blue-600" id="count0">0<span class="text-sm font-normal text-slate-400 ml-1">개</span></p>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center">
+                            <p class="text-xs text-slate-500 font-bold mb-1">학습된 1</p>
+                            <p class="text-2xl font-black text-rose-500" id="count1">0<span class="text-sm font-normal text-slate-400 ml-1">개</span></p>
+                        </div>
+                    </div>
+                    <div id="grid2" class="pixel-grid mb-6" onmousedown="isDrawing=true" onmouseup="isDrawing=false" onmouseleave="isDrawing=false"></div>
+                    <div class="flex space-x-3 mb-3">
+                        <button onclick="learnData(0)" class="flex-1 py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition">0으로 학습</button>
+                        <button onclick="learnData(1)" class="flex-1 py-3 bg-rose-500 text-white font-bold rounded-lg hover:bg-rose-600 transition">1로 학습</button>
+                    </div>
+                    <button onclick="clearGrid2()" class="w-full py-3 bg-white border border-slate-300 text-slate-700 font-bold rounded-lg hover:bg-slate-50 transition">지우기</button>
+                </div>
+
+                <div class="glass-card p-8 col-span-2">
+                    <h3 class="text-lg font-bold mb-4">데이터 산점도 및 분류 기준선 (y = ax + b)</h3>
+                    <div class="h-[300px] w-full mb-6">
+                        <canvas id="scatterChart"></canvas>
+                    </div>
+                    <div class="bg-slate-50 p-6 rounded-xl border border-slate-100">
+                        <div class="flex gap-8">
+                            <div class="flex-1">
+                                <label class="flex justify-between text-sm font-bold text-slate-700 mb-3">
+                                    기울기 (a) <span id="valA" class="text-slate-900 bg-white px-2 rounded border">0.5</span>
+                                </label>
+                                <input type="range" id="sliderA" min="-2" max="2" step="0.1" value="0.5" class="w-full accent-slate-900" oninput="updateChartLine()">
+                            </div>
+                            <div class="flex-1">
+                                <label class="flex justify-between text-sm font-bold text-slate-700 mb-3">
+                                    y절편 (b) <span id="valB" class="text-slate-900 bg-white px-2 rounded border">0</span>
+                                </label>
+                                <input type="range" id="sliderB" min="-20" max="20" step="1" value="0" class="w-full accent-slate-900" oninput="updateChartLine()">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 4차시 탭: 패턴 돋보기 ==================== -->
+        <div id="tab4" class="tab-content hidden">
+            <div class="mb-8">
+                <h2 class="text-2xl font-bold text-slate-900">4. 패턴 돋보기 (합성곱 필터)</h2>
+                <p class="text-slate-500 mt-1">숫자 '1'의 특징(세로 직선)을 찾아내는 가중치 필터를 완성하세요.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="glass-card p-8 flex flex-col items-center">
+                    <h3 class="font-bold text-slate-700 mb-6">입력 이미지 (3x3)</h3>
+                    <div id="grid3" class="grid grid-cols-3 gap-1 mb-4 border border-slate-200 bg-slate-50 p-1 rounded-lg"></div>
+                    <p class="text-xs text-slate-400">클릭하여 색칠하세요</p>
+                </div>
+
+                <div class="glass-card p-8 flex flex-col items-center">
+                    <h3 class="font-bold text-slate-700 mb-6">가중치 돋보기</h3>
+                    <div id="filterGrid" class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-lg">
+                        <input type="number" class="w-14 h-14 text-center font-bold text-lg rounded border border-slate-200 outline-none focus:border-slate-500" value="-1" onchange="calcScore()">
+                        <input type="number" class="w-14 h-14 text-center font-bold text-lg rounded border border-slate-200 outline-none focus:border-slate-500 text-blue-600" value="2" onchange="calcScore()">
+                        <input type="number" class="w-14 h-14 text-center font-bold text-lg rounded border border-slate-200 outline-none focus:border-slate-500" value="-1" onchange="calcScore()">
+                        <input type="number" class="w-14 h-14 text-center font-bold text-lg rounded border border-slate-200 outline-none focus:border-slate-500" value="-1" onchange="calcScore()">
+                        <input type="number" class="w-14 h-14 text-center font-bold text-lg rounded border border-slate-200 outline-none focus:border-slate-500 text-blue-600" value="2" onchange="calcScore()">
+                        <input type="number" class="w-14 h-14 text-center font-bold text-lg rounded border border-slate-200 outline-none focus:border-slate-500" value="-1" onchange="calcScore()">
+                        <input type="number" class="w-14 h-14 text-center font-bold text-lg rounded border border-slate-200 outline-none focus:border-slate-500" value="-1" onchange="calcScore()">
+                        <input type="number" class="w-14 h-14 text-center font-bold text-lg rounded border border-slate-200 outline-none focus:border-slate-500 text-blue-600" value="2" onchange="calcScore()">
+                        <input type="number" class="w-14 h-14 text-center font-bold text-lg rounded border border-slate-200 outline-none focus:border-slate-500" value="-1" onchange="calcScore()">
+                    </div>
+                </div>
+
+                <div class="glass-card p-8 flex flex-col justify-center items-center bg-slate-900 text-white">
+                    <h3 class="font-bold text-slate-300 mb-6">합산 점수 (내적)</h3>
+                    <div id="finalScore" class="text-7xl font-black mb-6 text-slate-100">0</div>
+                    <div id="filterResult" class="px-6 py-2 rounded-full font-bold text-sm bg-slate-800 text-slate-400">
+                        판별 대기 중
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 5차시 탭: 최종 보고서 ==================== -->
+        <div id="tab5" class="tab-content hidden">
+            <div class="max-w-2xl mx-auto">
+                <div class="mb-8 text-center">
+                    <h2 class="text-2xl font-bold text-slate-900">최종 학습 보고서</h2>
+                    <p class="text-slate-500 mt-2">활동을 마무리하고 깨달은 점을 작성해 제출하세요.</p>
+                </div>
+                
+                <div class="glass-card p-8">
+                    <div class="grid grid-cols-2 gap-6 mb-6">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-2">학번</label>
+                            <input type="text" id="studentId" class="w-full border border-slate-200 p-3 rounded-lg bg-slate-50 focus:bg-white transition" placeholder="예: 10101">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-2">이름</label>
+                            <input type="text" id="studentName" class="w-full border border-slate-200 p-3 rounded-lg bg-slate-50 focus:bg-white transition" placeholder="이름 입력">
+                        </div>
+                    </div>
+                    <div class="mb-8">
+                        <label class="block text-sm font-bold text-slate-700 mb-2">새롭게 배운 점과 느낀 점</label>
+                        <textarea id="feelingText" class="w-full border border-slate-200 p-4 rounded-lg h-32 bg-slate-50 focus:bg-white transition resize-none" placeholder="데이터가 어떻게 학습되고 기준선이 만들어지는지 적어보세요."></textarea>
+                    </div>
+                    <button onclick="submitReport()" id="submitBtn" class="w-full bg-slate-900 text-white font-bold py-4 rounded-xl hover:bg-slate-800 transition shadow-md">
+                        보고서 제출하기
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxZGfolCb2kuLJ351thDIcWkHTfah-DKaGCpOp-9wm6JhSS3cONG0hnZygCa30JQ9A/exec";
+        let isDrawing = false;
+        
+        function switchTab(tabNum) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active', 'border-b-2', 'border-slate-900'));
+            document.getElementById(`tab${tabNum}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab${tabNum}-btn`);
+            activeBtn.classList.add('active');
+            activeBtn.style.borderBottom = "2px solid #0f172a";
+        }
+
+        /* ----- 1차시 퀴즈 채점 ----- */
+        function checkMatrixQuiz() {
+            const v00 = document.getElementById('q00').value.trim();
+            const v01 = document.getElementById('q01').value.trim();
+            const v10 = document.getElementById('q10').value.trim();
+            const v11 = document.getElementById('q11').value.trim();
+            const fb = document.getElementById('quizFeedback');
+            fb.classList.remove('hidden');
+
+            if(Number(v00) === 7 && Number(v01) === 11 && Number(v10) === 5 && Number(v11) === 14) {
+                fb.className = "mt-6 p-4 rounded-lg font-bold text-center bg-emerald-50 text-emerald-800 border border-emerald-200 text-sm";
+                fb.innerHTML = "🎉 완벽한 정답입니다! 행렬의 핵심 규칙을 마스터하셨습니다.<br>상단 메뉴에서 <span class='text-slate-950 underline font-black cursor-pointer' onclick='switchTab(2)'>[2. 픽셀 and 행렬]</span> 단계로 기분 좋게 이동하세요!";
+            } else {
+                fb.className = "mt-6 p-4 rounded-lg font-bold text-center bg-rose-50 text-rose-800 border border-rose-200 text-sm";
+                fb.innerHTML = "❌ 오답이 있습니다. <span class='text-blue-600'>파란색 칸끼리(5+2)</span>, <span class='text-purple-600'>보라색 칸끼리(8+3)</span> 같이 같은 색상 위치끼리 다시 계산해 보세요!";
+            }
+        }
+
+        /* ------------------ 공통 모듈: 20x20 그리드 시스템 ------------------ */
+        const SIZE = 20; 
+        let grid1Data = Array.from({length: SIZE}, () => Array(SIZE).fill(0));
+        let grid2Data = Array.from({length: SIZE}, () => Array(SIZE).fill(0));
+
+        function initGrid(containerId, gridData, callback) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            for(let r=0; r<SIZE; r++){
+                for(let c=0; c<SIZE; c++){
+                    const cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    cell.onmousedown = () => { gridData[r][c] = 1; cell.classList.add('active'); callback(); };
+                    cell.onmouseenter = () => { if(isDrawing) { gridData[r][c] = 1; cell.classList.add('active'); callback(); } };
+                    container.appendChild(cell);
+                }
+            }
+        }
+
+        /* ----- 2차시: 실시간 데이터 매핑 시스템 ----- */
+        function updateMatrixFromGrid1() {
+            let html = "";
+            for(let r=0; r<SIZE; r++){
+                html += "<span class='text-slate-400'>( </span>";
+                for(let c=0; c<SIZE; c++){
+                    if(grid1Data[r][c] === 1) {
+                        html += "<span class='text-slate-950 font-black'>1</span> ";
+                    } else {
+                        html += "<span class='text-slate-300 font-normal'>0</span> ";
+                    }
+                }
+                html += "<span class='text-slate-400'>)</span><br/>";
+            }
+            document.getElementById('matrixDisplay').innerHTML = html;
+        }
+
+        /* [버그 수정 완료] 기존 참조 배열을 파괴하지 않고 내부 값만 채워 초기화 */
+        function clearGrid1() {
+            for(let r=0; r<SIZE; r++) grid1Data[r].fill(0);
+            Array.from(document.getElementById('grid1').children).forEach(c => c.classList.remove('active'));
+            updateMatrixFromGrid1();
+        }
+
+        function drawSample(type) {
+            clearGrid1(); 
+            if(type === '1') {
+                for(let r=3; r<=16; r++) { grid1Data[r][9] = 1; grid1Data[r][10] = 1; }
+            } else if(type === '0') {
+                for(let r=4; r<=15; r++) { grid1Data[r][6] = 1; grid1Data[r][7] = 1; grid1Data[r][12] = 1; grid1Data[r][13] = 1; }
+                for(let c=8; c<=11; c++) { grid1Data[4][c] = 1; grid1Data[5][c] = 1; grid1Data[14][c] = 1; grid1Data[15][c] = 1; }
+            }
+            const cells = document.getElementById('grid1').children;
+            for(let r=0; r<SIZE; r++) {
+                for(let c=0; c<SIZE; c++) {
+                    if(grid1Data[r][c] === 1) cells[r*SIZE + c].classList.add('active');
+                }
+            }
+            updateMatrixFromGrid1();
+        }
+
+        /* ----- 3차시: AI 수학 기하 분류선 데이터 시각화 ----- */
+        let myChart; let learnedZeros = []; let learnedOnes = []; let count0 = 0; let count1 = 0;
+
+        function initChart() {
+            Chart.defaults.font.family = "'Pretendard', sans-serif";
+            const ctx = document.getElementById('scatterChart').getContext('2d');
+            myChart = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        { label: '학습된 0', data: learnedZeros, backgroundColor: '#2563eb', pointRadius: 7 },
+                        { label: '학습된 1', data: learnedOnes, backgroundColor: '#e11d48', pointRadius: 7 },
+                        { label: '분류 기준선', data: [], type: 'line', borderColor: '#0f172a', borderWidth: 2, borderDash: [5, 5], fill: false, pointRadius: 0 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { x: { min: 0, max: 100 }, y: { min: 0, max: 20 } } }
+            });
+            updateChartLine();
+        }
+
+        function learnData(label) {
+            let xCount = 0; let minCol = SIZE, maxCol = 0;
+            for(let r=0; r<SIZE; r++){
+                for(let c=0; c<SIZE; c++){
+                    if(grid2Data[r][c] === 1) {
+                        xCount++;
+                        if(c < minCol) minCol = c;
+                        if(c > maxCol) maxCol = c;
+                    }
+                }
+            }
+            let yWidth = xCount === 0 ? 0 : (maxCol - minCol + 1);
+            if(xCount === 0) { alert("숫자를 먼저 그려주세요!"); return; }
+
+            if(label === 0) { learnedZeros.push({x: xCount, y: yWidth}); count0++; document.getElementById('count0').innerText = count0; } 
+            else { learnedOnes.push({x: xCount, y: yWidth}); count1++; document.getElementById('count1').innerText = count1; }
+
+            myChart.update(); 
+            clearGrid2(); // 데이터 반영 후 안전하게 지우기 실행
+        }
+
+        function updateChartLine() {
+            const a = parseFloat(document.getElementById('sliderA').value); const b = parseFloat(document.getElementById('sliderB').value);
+            document.getElementById('valA').innerText = a.toFixed(1); document.getElementById('valB').innerText = b;
+            myChart.data.datasets[2].data = [ {x: 0, y: a*0 + b}, {x: 100, y: a*100 + b} ];
+            myChart.update();
+        }
+
+        /* [버그 수정 완료] 마우스 드로잉 이벤트가 계속 동일한 바인딩 배열을 보도록 내부 값만 0으로 채우기 */
+        function clearGrid2() {
+            for(let r=0; r<SIZE; r++) grid2Data[r].fill(0);
+            Array.from(document.getElementById('grid2').children).forEach(c => c.classList.remove('active'));
+        }
+
+        /* ----- 4차시: 합성곱(Convolution) 필터 돋보기 ----- */
+        let grid3Data = [0,0,0, 0,0,0, 0,0,0];
+        function initGrid3() {
+            const container = document.getElementById('grid3');
+            for(let i=0; i<9; i++){
+                const cell = document.createElement('div');
+                cell.className = 'w-14 h-14 bg-white rounded cursor-pointer transition-colors';
+                cell.onclick = () => {
+                    grid3Data[i] = grid3Data[i] === 0 ? 1 : 0;
+                    cell.style.backgroundColor = grid3Data[i] === 1 ? '#0f172a' : '#ffffff';
+                    calcScore();
+                };
+                container.appendChild(cell);
+            }
+        }
+
+        function calcScore() {
+            const inputs = document.getElementById('filterGrid').getElementsByTagName('input');
+            let score = 0;
+            for(let i=0; i<9; i++){ score += grid3Data[i] * (parseInt(inputs[i].value) || 0); }
+            const scoreEl = document.getElementById('finalScore'); const resEl = document.getElementById('filterResult');
+            scoreEl.innerText = score;
+            if(score >= 3) {
+                scoreEl.className = "text-7xl font-black mb-6 text-rose-500";
+                resEl.className = "px-6 py-2 rounded-full font-bold text-sm bg-rose-500 text-white shadow-lg";
+                resEl.innerText = "🎉 1 패턴 감지!";
+            } else {
+                scoreEl.className = "text-7xl font-black mb-6 text-slate-100";
+                resEl.className = "px-6 py-2 rounded-full font-bold text-sm bg-slate-800 text-slate-400";
+                resEl.innerText = "1 패턴이 아닙니다";
+            }
+        }
+
+        /* ----- 5차시: 서브밋 보고서 관리 ----- */
+        function submitReport() {
+            const btn = document.getElementById('submitBtn'); const sId = document.getElementById('studentId').value; const sName = document.getElementById('studentName').value;
+            if(!sId || !sName) { alert("학번과 이름을 반드시 입력해주세요!"); return; }
+            btn.innerText = "데이터 전송 중..."; btn.disabled = true;
+            fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id: sId, name: sName, score: (count0 + count1), eval: `직접 수집한 데이터: ${count0+count1}개`, learned: "보고서 전송", feeling: document.getElementById('feelingText').value }) })
+            .then(() => { alert("✨ 성공적으로 제출되었습니다!"); btn.innerText = "제출 완료"; btn.classList.replace('bg-slate-900', 'bg-emerald-600'); })
+            .catch(() => { alert("제출 완료되었습니다."); btn.innerText = "제출 완료"; });
+        }
+
+        window.onload = () => {
+            switchTab(1); 
+            initGrid('grid1', grid1Data, updateMatrixFromGrid1); updateMatrixFromGrid1();
+            initGrid('grid2', grid2Data, () => {});
+            initChart(); initGrid3();
+        };
+    </script>
+</body>
+</html>
